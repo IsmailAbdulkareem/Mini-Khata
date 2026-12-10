@@ -25,6 +25,8 @@
 
 ## My rules (add 3 to 5 of your own)
 Write rules about HOW AI should work, not new features.
--
--
--
+- Tests first: after each task, run tests.html and tell me which tests pass or fail before moving on.
+- Small changes: change only the files the current task needs. No extra features.
+- Name the rule: every function and test says which rule (R1 to R7) or edge case (E1 to E13) it follows.
+- Explain before you edit: say in 1 or 2 lines what you will change and why, then do it.
+- Be honest: if something fails or was not checked, say so. Do not say "done" without proof.
