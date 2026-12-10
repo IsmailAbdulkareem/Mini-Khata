@@ -20,8 +20,10 @@
 - `addUdhaar(phone, amount, date)` (date looks like "2026-12-09")
 - `addPayment(phone, amount, date)`
 - `getBalance(phone)` returns a number
+- `deleteCustomer(phone)` (R8: only when the balance is 0; removes the customer and their entries)
+- `changeLimit(phone, newLimit)` (R9: whole rupees above 0, never below the balance)
 - `getData()` returns the data to save
-- The three "add" functions return `{ ok: true }` or `{ ok: false, error: "clear message" }`
+- The three "add" functions, `deleteCustomer` and `changeLimit` return `{ ok: true }` or `{ ok: false, error: "clear message" }`
 
 ## My rules (add 3 to 5 of your own)
 Write rules about HOW AI should work, not new features.
