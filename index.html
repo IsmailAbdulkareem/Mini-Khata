@@ -1,8 +1,202 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Mini Khata</title></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Khata</title>
+<style>
+  /* B10: all the style lives here. System font, no libraries, no images. */
+  :root {
+    --bg: #eef2ef;
+    --card: #ffffff;
+    --ink: #17201b;
+    --muted: #5a665f;
+    --line: #dde4df;
+    --field: #b7c3bb;
+    --green: #17653f;
+    --green-dark: #0f4d2f;
+    --green-soft: #e2f3e9;
+    --owe: #b4350a;
+    --owe-dark: #8f2a08;
+    --owe-soft: #fdeee6;
+    --amber: #d98a00;
+    --warn-ink: #7a4a00;
+    --warn-soft: #fff4d6;
+    --warn-line: #e8c36a;
+    --err-ink: #8a1c12;
+    --err-soft: #fdeceb;
+    --err-line: #e8a49d;
+    --focus: #1b6dd1;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 40, 30, .06), 0 8px 24px rgba(20, 40, 30, .06);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 110px; }
+
+  /* Header */
+  header { padding: 4px 0 16px; }
+  header h1 { margin: 0; font-size: 1.9rem; letter-spacing: -0.5px; color: var(--green-dark); }
+  header p { margin: 0; color: var(--muted); font-size: 1.05rem; }
+
+  /* Storage notice (E9, E10) */
+  .notice { margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; font-weight: 600;
+    background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--warn-ink); }
+
+  /* Cards and fields */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  h2 { margin: 0 0 12px; font-size: 1.15rem; }
+  label { display: block; margin: 0 0 4px; font-weight: 600; font-size: .92rem; }
+  input {
+    width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; color: var(--ink);
+    background: #fff; border: 1.5px solid var(--field); border-radius: 10px;
+  }
+  input::placeholder { color: #87928b; }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Buttons */
+  .btn {
+    min-height: 46px; padding: 10px 14px; font: inherit; font-weight: 700; line-height: 1.2;
+    border: 1.5px solid transparent; border-radius: 10px; cursor: pointer; color: #fff;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-green { background: var(--green); }
+  .btn-green:hover { background: var(--green-dark); }
+  .btn-owe { background: var(--owe); }
+  .btn-owe:hover { background: var(--owe-dark); }
+  .btn-plain { background: #fff; color: var(--ink); border-color: var(--field); }
+  .btn-plain:hover { background: #f2f5f3; }
+  .btn-quiet-red { background: #fff; color: var(--err-ink); border-color: var(--err-line); }
+  .btn-quiet-red:hover { background: var(--err-soft); }
+  .btn-danger { background: #b42318; }
+  .btn-danger:hover { background: #8f1c12; }
+
+  /* Add customer (one row on a wide screen) */
+  .add-card { margin-bottom: 22px; }
+  .add-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  .add-grid .btn { width: 100%; }
+  @media (min-width: 760px) {
+    .add-grid { grid-template-columns: 1.3fr 1.1fr .9fr auto; align-items: end; }
+    .add-grid .btn { width: auto; padding: 10px 22px; min-height: 48px; }
+  }
+
+  /* Red message inside a form or panel (R6) */
+  .inline-error { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: .95rem;
+    background: var(--err-soft); border: 1px solid var(--err-line); color: var(--err-ink); }
+  .inline-error::before { content: "\2715  "; font-weight: 800; }
+
+  /* Customers */
+  .list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 12px; }
+  .list-head h2 { margin: 0; font-size: 1.3rem; }
+  .list-head h2:focus { outline: none; }
+  .count { color: var(--muted); }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; }
+
+  .cust { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
+  /* R8 layout: name, phone and balance each on their own line */
+  .name { font-weight: 700; font-size: 1.15rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .phone { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+  .bal { margin-top: 12px; }
+  .bal-label { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .bal-amount { display: block; font-size: 1.8rem; font-weight: 800; line-height: 1.15; color: var(--owe); font-variant-numeric: tabular-nums; }
+  .cust.clear .bal-amount { color: var(--green); }
+  .meter { height: 8px; border-radius: 99px; background: #e3e9e5; margin: 10px 0 6px; overflow: hidden; }
+  .meter > span { display: block; height: 100%; border-radius: 99px; background: var(--green); }
+  .cust.high .meter > span { background: var(--amber); }
+  .cust.full .meter > span { background: var(--owe); }
+  .limit-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    color: var(--muted); font-size: .92rem; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8rem; font-weight: 700; }
+  .tag.clear { background: var(--green-soft); color: var(--green-dark); }
+  .tag.full { background: var(--owe-soft); color: var(--owe); }
+
+  /* Card buttons: 2 x 2, always at the bottom of the card */
+  .actions { margin-top: auto; padding-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* Inline panel (R2, R4, R5, R8, R9) */
+  .panel { margin-top: 16px; padding: 14px; border-radius: 12px; background: #f5f8f6; border: 1px solid var(--line); }
+  .panel-delete { background: var(--err-soft); border-color: var(--err-line); }
+  .panel-title { margin: 0 0 10px; font-weight: 700; overflow-wrap: anywhere; }
+  .panel-delete .panel-title { color: var(--err-ink); }
+  .panel-hint { margin: 6px 0 0; color: var(--muted); font-size: .9rem; }
+  .panel-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+
+  /* A new customer's card is highlighted for a moment */
+  @media (prefers-reduced-motion: no-preference) {
+    .cust.flash { animation: flash 1.8s ease-out; }
+    @keyframes flash { 0%, 35% { box-shadow: 0 0 0 4px #7cc79d, var(--shadow); } 100% { box-shadow: var(--shadow); } }
+    .meter > span { transition: width .25s ease; }
+    .toast { animation: rise .2s ease-out; }
+    @keyframes rise { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+  }
+
+  /* Empty list (E5) */
+  .empty { grid-column: 1 / -1; text-align: center; padding: 36px 16px; color: var(--muted);
+    background: var(--card); border: 1.5px dashed var(--field); border-radius: var(--radius); }
+  .empty strong { display: block; color: var(--ink); font-size: 1.15rem; margin-bottom: 4px; }
+
+  /* Green success message at the bottom of the screen */
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10;
+    width: min(560px, calc(100% - 32px)); padding: 14px 16px; border-radius: 12px;
+    background: #12392a; color: #fff; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+  .toast::before { content: "\2713  "; color: #8fe0b3; font-weight: 800; }
+
+  @media (min-width: 760px) {
+    .wrap { padding-top: 28px; }
+    .add-card { padding: 20px 22px; }
+  }
+</style>
+</head>
 <body>
-  <h1>Mini Khata</h1>
-  <p>Not built yet. Write the specs first.</p>
+<div class="wrap">
+  <header>
+    <h1>Mini Khata</h1>
+    <p>Who owes me how much</p>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <section class="card add-card" aria-labelledby="h-add">
+    <h2 id="h-add">Add customer</h2>
+    <form id="customerForm" novalidate>
+      <div class="add-grid">
+        <div>
+          <label for="cName">Name</label>
+          <input id="cName" type="text" autocomplete="off" placeholder="e.g. Ahmed">
+        </div>
+        <div>
+          <label for="cPhone">Phone</label>
+          <input id="cPhone" type="tel" autocomplete="off" placeholder="e.g. 0300-1234567">
+        </div>
+        <div>
+          <label for="cLimit">Udhaar limit (Rs)</label>
+          <input id="cLimit" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5000">
+        </div>
+        <button type="submit" class="btn btn-green">Add customer</button>
+      </div>
+      <div id="addError" class="inline-error" role="alert" hidden></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="h-list">
+    <div class="list-head">
+      <h2 id="h-list" tabindex="-1">Customers</h2>
+      <span id="count" class="count"></span>
+    </div>
+    <ul id="customers" class="cards"></ul>
+  </section>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="logic.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

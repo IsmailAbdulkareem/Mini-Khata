@@ -78,3 +78,73 @@ test("T16 (R7) createKhata(k.getData()) gives back the same customers and balanc
   equal(JSON.stringify(k2.getData()), JSON.stringify(k.getData()), "Data");
   equal(k2.getBalance("0300-1"), 1000, "Ahmed"); equal(k2.getBalance("0300-2"), 200, "Sara");
 });
+
+// R8 tests (version 3: delete a customer only when the balance is exactly 0)
+test("T23 (R8, E15) Delete at balance 0: customer and entries gone, others untouched, phone can be reused", () => {
+  const k = shop(); accepted(k.addCustomer({ name: "Sara", phone: "0300-2", limit: 3000 }));
+  k.addUdhaar("0300-1", 1500, "2026-12-01"); k.addPayment("0300-1", 1500, "2026-12-02"); k.addUdhaar("0300-2", 200, "2026-12-01");
+  accepted(k.deleteCustomer("0300-1"), "Delete Ahmed");
+  const d = k.getData();
+  equal(d.customers.length, 1, "Customers left"); equal(d.customers[0].phone, "0300-2", "Customer left");
+  equal(d.transactions.some(t => t.phone === "0300-1"), false, "Ahmed's entries still there");
+  equal(k.getBalance("0300-2"), 200, "Sara's balance");
+  accepted(k.addCustomer({ name: "Ahmed", phone: "0300-1", limit: 5000 }), "Add same phone again");
+  equal(k.getBalance("0300-1"), 0, "New Ahmed balance");
+});
+test("T24 (R8, E14) Special case: owing Rs 1 cannot be deleted; after paying it, delete is accepted", () => {
+  const k = shop(); k.addUdhaar("0300-1", 1000, "2026-12-01"); k.addPayment("0300-1", 999, "2026-12-02");
+  const r = k.deleteCustomer("0300-1");
+  refused(r, "Delete with Rs 1 owed"); if (!/1/.test(r.error)) throw new Error("Message should say how much is still owed");
+  equal(k.getData().customers.length, 1, "Customer must still be there");
+  k.addPayment("0300-1", 1, "2026-12-03"); accepted(k.deleteCustomer("0300-1"), "Delete at balance 0");
+  equal(k.getData().customers.length, 0, "Customers left");
+});
+test("T25 (R8, E16) Delete a phone that has no customer is refused (not found)", () => {
+  const k = shop(); const r = k.deleteCustomer("0300-404");
+  refused(r, "Delete unknown phone"); if (!/not found/i.test(r.error)) throw new Error("Message should say the customer was not found");
+});
+test("T26 (R8, R6, E8) After any refused delete, getData() is exactly the same as before", () => {
+  const k = shop(); k.addUdhaar("0300-1", 700, "2026-12-01"); const before = JSON.stringify(k.getData());
+  refused(k.deleteCustomer("0300-1")); refused(k.deleteCustomer("0300-404")); refused(k.deleteCustomer("")); refused(k.deleteCustomer(undefined));
+  equal(JSON.stringify(k.getData()), before, "Data after refused deletes");
+});
+test("T27 (R8, E18, R7) Phone with spaces finds the customer, and restoring from getData() shows no trace", () => {
+  const k = shop(); k.addUdhaar("0300-1", 300, "2026-12-01"); k.addPayment("0300-1", 300, "2026-12-02");
+  accepted(k.deleteCustomer(" 0300-1 "), "Delete with spaces");
+  const k2 = createKhata(JSON.parse(JSON.stringify(k.getData())));
+  equal(k2.getData().customers.length, 0, "Customers after restore"); equal(k2.getData().transactions.length, 0, "Entries after restore");
+  equal(k2.getBalance("0300-1"), 0, "Balance after restore");
+});
+
+// R9 tests (version 4: change a customer's limit, never below what they owe)
+test("T32 (R9, E19) Special case: Rs 1 below the balance is refused and nothing changes", () => {
+  const k = shop(); k.addUdhaar("0300-1", 4200, "2026-12-01");
+  const r = k.changeLimit("0300-1", 4199);
+  refused(r, "Limit 4,199 with balance 4,200"); if (!/4,200/.test(r.error)) throw new Error("Message should say the customer owes Rs 4,200");
+  equal(k.getData().customers[0].limit, 5000, "Limit"); equal(k.getBalance("0300-1"), 4200, "Balance");
+});
+test("T33 (R9, E20) Exact limit: a new limit equal to the balance is accepted, then Rs 1 more udhaar is refused", () => {
+  const k = shop(); k.addUdhaar("0300-1", 4200, "2026-12-01");
+  accepted(k.changeLimit("0300-1", 4200), "Limit equal to balance");
+  equal(k.getData().customers[0].limit, 4200, "Limit");
+  refused(k.addUdhaar("0300-1", 1, "2026-12-02"), "Udhaar Rs 1 over new limit"); equal(k.getBalance("0300-1"), 4200, "Balance");
+});
+test("T34 (R9, E21) New limits 0, -5, 10.5, 'abc' and '' are refused; '8000' as text is saved as 8000", () => {
+  const k = shop();
+  [0, -5, 10.5, "abc", ""].forEach(v => refused(k.changeLimit("0300-1", v), "Limit " + JSON.stringify(v)));
+  equal(k.getData().customers[0].limit, 5000, "Limit after refusals");
+  accepted(k.changeLimit("0300-1", "8000"), "Limit '8000'"); equal(k.getData().customers[0].limit, 8000, "Limit");
+});
+test("T35 (R9, E22) Change the limit for a phone with no customer is refused (not found)", () => {
+  const k = shop(); const r = k.changeLimit("0300-404", 3000);
+  refused(r, "Unknown phone"); if (!/not found/i.test(r.error)) throw new Error("Message should say the customer was not found");
+});
+test("T36 (R9, E23, R7, E1) A higher limit allows more udhaar, keeps balance and entries, and survives a restore", () => {
+  const k = shop(); k.addUdhaar("0300-1", 5000, "2026-12-01"); refused(k.addUdhaar("0300-1", 1000, "2026-12-02"), "Udhaar over old limit");
+  const entriesBefore = JSON.stringify(k.getData().transactions);
+  accepted(k.changeLimit(" 0300-1 ", 6000), "Raise limit (phone with spaces)");
+  equal(JSON.stringify(k.getData().transactions), entriesBefore, "Entries after limit change"); equal(k.getBalance("0300-1"), 5000, "Balance after limit change");
+  accepted(k.addUdhaar("0300-1", 1000, "2026-12-02"), "Udhaar under new limit"); equal(k.getBalance("0300-1"), 6000, "Balance");
+  const k2 = createKhata(JSON.parse(JSON.stringify(k.getData())));
+  equal(k2.getData().customers[0].limit, 6000, "Limit after restore"); equal(k2.getBalance("0300-1"), 6000, "Balance after restore");
+});

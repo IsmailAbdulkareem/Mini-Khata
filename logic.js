@@ -1,4 +1,4 @@
-// logic.js: the rules only (R1 to R6). Does not touch the page or localStorage.
+// logic.js: the rules only (R1 to R6, R8, R9). Does not touch the page or localStorage.
 
 // E1: remove spaces at the start and end. Anything that is not text becomes "".
 function clean(text) {
@@ -16,6 +16,11 @@ function toWholeRupees(value) {
     return Number.isSafeInteger(n) && n > 0 ? n : null;
   }
   return null;
+}
+
+// Money in messages, written like the page shows it: rupees(4200) gives "Rs 4,200".
+function rupees(n) {
+  return "Rs " + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
 // R3: createKhata returns the functions. savedData is optional.
@@ -60,7 +65,7 @@ function createKhata(savedData) {
     const amt = toWholeRupees(amount);
     if (amt === null) return { ok: false, error: "Amount must be a whole number of rupees, more than 0." };
     if (getBalance(p) + amt > customer.limit) {
-      return { ok: false, error: "This udhaar is above the customer's limit of Rs " + customer.limit + "." };
+      return { ok: false, error: "This udhaar is above the customer's limit of " + rupees(customer.limit) + "." };
     }
     transactions.push({ phone: p, type: "udhaar", amount: amt, date });
     return { ok: true };
@@ -75,9 +80,42 @@ function createKhata(savedData) {
     const balance = getBalance(p);
     if (balance === 0) return { ok: false, error: "This customer has nothing to pay (balance is Rs 0)." };
     if (amt > balance) {
-      return { ok: false, error: "Payment is more than the balance of Rs " + balance + "." };
+      return { ok: false, error: "Payment is more than the balance of " + rupees(balance) + "." };
     }
     transactions.push({ phone: p, type: "payment", amount: amt, date });
+    return { ok: true };
+  }
+
+  // R8, R6, E1, E14, E15, E16, E18: delete a customer only when the balance is exactly 0.
+  // A refusal returns early, so nothing is removed (E8). A delete also removes the customer's entries.
+  function deleteCustomer(phone) {
+    const p = clean(phone);
+    const index = customers.findIndex(c => c.phone === p);
+    if (index === -1) return { ok: false, error: "Customer not found." };
+    const balance = getBalance(p);
+    if (balance > 0) {
+      return { ok: false, error: "This customer still owes " + rupees(balance) + ", so they cannot be deleted." };
+    }
+    customers.splice(index, 1);
+    for (let i = transactions.length - 1; i >= 0; i--) {
+      if (transactions[i].phone === p) transactions.splice(i, 1);
+    }
+    return { ok: true };
+  }
+
+  // R9, R1, R6, E1, E19 to E23: change the limit, up or down, but never below what the customer owes.
+  // Equal to the balance is allowed. Only the limit changes; no entry is added. A refusal changes nothing (E8).
+  function changeLimit(phone, newLimit) {
+    const p = clean(phone);
+    const customer = findCustomer(p);
+    if (!customer) return { ok: false, error: "Customer not found." };
+    const lim = toWholeRupees(newLimit);
+    if (lim === null) return { ok: false, error: "Udhaar limit must be a whole number of rupees, more than 0." };
+    const balance = getBalance(p);
+    if (lim < balance) {
+      return { ok: false, error: "This customer owes " + rupees(balance) + ", so the limit cannot be less than that." };
+    }
+    customer.limit = lim;
     return { ok: true };
   }
 
@@ -86,5 +124,5 @@ function createKhata(savedData) {
     return { customers: customers.map(c => ({ ...c })), transactions: transactions.map(t => ({ ...t })) };
   }
 
-  return { addCustomer, addUdhaar, addPayment, getBalance, getData };
+  return { addCustomer, addUdhaar, addPayment, deleteCustomer, changeLimit, getBalance, getData };
 }
