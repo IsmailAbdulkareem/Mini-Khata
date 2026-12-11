@@ -80,6 +80,7 @@
   .add-card { margin-bottom: 22px; }
   .add-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
   .add-grid .btn { width: 100%; }
+  .add-hint { margin: 10px 0 0; color: var(--muted); font-size: .9rem; }
   @media (min-width: 760px) {
     .add-grid { grid-template-columns: 1.3fr 1.1fr .9fr auto; align-items: end; }
     .add-grid .btn { width: auto; padding: 10px 22px; min-height: 48px; }
@@ -169,7 +170,7 @@
       <div class="add-grid">
         <div>
           <label for="cName">Name</label>
-          <input id="cName" type="text" autocomplete="off" placeholder="e.g. Ahmed">
+          <input id="cName" type="text" autocomplete="off" placeholder="e.g. Ahmed Raza">
         </div>
         <div>
           <label for="cPhone">Phone</label>
@@ -181,6 +182,7 @@
         </div>
         <button type="submit" class="btn btn-green">Add customer</button>
       </div>
+      <p class="add-hint">Name: letters and spaces only. Phone: Pakistani mobile, 11 digits starting with 03.</p>
       <div id="addError" class="inline-error" role="alert" hidden></div>
     </form>
   </section>

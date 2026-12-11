@@ -148,3 +148,57 @@ test("T36 (R9, E23, R7, E1) A higher limit allows more udhaar, keeps balance and
   const k2 = createKhata(JSON.parse(JSON.stringify(k.getData())));
   equal(k2.getData().customers[0].limit, 6000, "Limit after restore"); equal(k2.getBalance("0300-1"), 6000, "Balance after restore");
 });
+
+// R10 tests (version 5: name = English letters and spaces, phone = Pakistani mobile, 11 digits starting with 03)
+// The app uses strict mode; the given tests T1 to T8 do not, because they use the short test phone "0300-1".
+function strictKhata(saved) { return createKhata(saved, { strict: true }); }
+
+test("T41 (R10, E24) Names with numbers or symbols are refused", () => {
+  const k = strictKhata();
+  ["553fg", "Ali1", "Ali!", "M. Ali", "<b>Ali</b>"].forEach(n => {
+    const r = k.addCustomer({ name: n, phone: "03001234567", limit: 5000 });
+    refused(r, "Name " + n); if (!/letters/i.test(r.error)) throw new Error("Message for " + n + " should say only letters and spaces are allowed");
+  });
+  equal(k.getData().customers.length, 0, "Customers added");
+});
+test("T42 (R10, E25) 'Ahmed Raza' is accepted, and '  Sara   Khan  ' is saved as 'Sara Khan'", () => {
+  const k = strictKhata();
+  accepted(k.addCustomer({ name: "Ahmed Raza", phone: "03001234567", limit: 5000 }), "Ahmed Raza");
+  accepted(k.addCustomer({ name: "  Sara   Khan  ", phone: "03007654321", limit: 3000 }), "Sara Khan with extra spaces");
+  equal(k.getData().customers[1].name, "Sara Khan", "Saved name");
+});
+test("T43 (R10, E26) Phones with letters, symbols, 10 or 12 digits, or not starting with 03 are refused", () => {
+  const k = strictKhata();
+  ["fdcfcr", "+923001234567", "0300-12345a7", "0300123456", "030012345678", "13001234567"].forEach(p => {
+    const r = k.addCustomer({ name: "Bilal", phone: p, limit: 500 });
+    refused(r, "Phone " + p); if (!/11 digits/.test(r.error)) throw new Error("Message for " + p + " should show the right format (11 digits starting with 03)");
+  });
+  equal(k.getData().customers.length, 0, "Customers added");
+});
+test("T44 (R10, E27, R1) Exactly 11 digits is accepted; with or without dash or space it is the same phone", () => {
+  const k = strictKhata();
+  accepted(k.addCustomer({ name: "Ahmed", phone: "0300-1234567", limit: 5000 }), "Phone with a dash");
+  equal(k.getData().customers[0].phone, "03001234567", "Saved phone");
+  refused(k.addCustomer({ name: "Sara", phone: "03001234567", limit: 3000 }), "Same phone without the dash");
+  refused(k.addCustomer({ name: "Sara", phone: "0300 1234567", limit: 3000 }), "Same phone with a space");
+  equal(k.getData().customers.length, 1, "Customers");
+});
+test("T45 (R10, E28) Udhaar, payment, balance, change limit and delete work with and without the dash", () => {
+  const k = strictKhata(); accepted(k.addCustomer({ name: "Ahmed", phone: "03001234567", limit: 5000 }));
+  accepted(k.addUdhaar("0300-1234567", 1500, "2026-12-11"), "Udhaar with dash");
+  accepted(k.addPayment("03001234567", 500, "2026-12-11"), "Payment without dash");
+  equal(k.getBalance("0300-1234567"), 1000, "Balance with dash"); equal(k.getBalance("03001234567"), 1000, "Balance without dash");
+  accepted(k.changeLimit("0300-1234567", 2000), "Change limit with dash"); equal(k.getData().customers[0].limit, 2000, "Limit");
+  accepted(k.addPayment("0300-1234567", 1000, "2026-12-11"), "Pay the rest");
+  accepted(k.deleteCustomer("0300-1234567"), "Delete with dash"); equal(k.getData().customers.length, 0, "Customers");
+});
+test("T46 (R10, E29) Old saved customers that break R10 still work; without strict mode the old checks stay", () => {
+  const k = strictKhata({ customers: [{ name: "553fg", phone: "fdcfcr", limit: 500 }], transactions: [] });
+  accepted(k.addUdhaar("fdcfcr", 200, "2026-12-11"), "Udhaar for old customer"); equal(k.getBalance("fdcfcr"), 200, "Balance");
+  accepted(k.addPayment("fdcfcr", 200, "2026-12-11"), "Payment for old customer");
+  accepted(k.deleteCustomer("fdcfcr"), "Delete old customer at balance 0"); equal(k.getData().customers.length, 0, "Customers");
+  const k2 = strictKhata({ customers: [{ name: "Sara", phone: "0300-1111111", limit: 3000 }], transactions: [{ phone: "0300-1111111", type: "udhaar", amount: 100, date: "2026-12-01" }] });
+  equal(k2.getBalance("03001111111"), 100, "Old phone saved with a dash, found without it");
+  accepted(k2.addPayment("03001111111", 100, "2026-12-11"), "Payment"); equal(k2.getBalance("0300-1111111"), 0, "Balance");
+  accepted(createKhata().addCustomer({ name: "Ahmed", phone: "0300-1", limit: 5000 }), "Short test phone without strict mode");
+});

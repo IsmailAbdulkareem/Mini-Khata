@@ -4,7 +4,8 @@
   "use strict";
 
   const KEY = "miniKhata";
-  let khata = createKhata();
+  const OPTIONS = { strict: true };  // R10: the app always checks name and phone format
+  let khata = createKhata(undefined, OPTIONS);
   let saveOn = true;       // E9: turned off when the saved data is broken, so old data is not overwritten
   let noticeKind = "";     // "broken" or "blocked" while a storage warning is showing
   let open = null;         // the one open panel: { phone, kind: "udhaar" | "payment" | "limit" | "delete" }
@@ -31,6 +32,9 @@
     const d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
+
+  // R10, E27: an 11-digit mobile number is shown as 0300-1234567. Old phones (E29) are shown as saved.
+  function showPhone(p) { return /^03\d{9}$/.test(p) ? p.slice(0, 4) + "-" + p.slice(4) : p; }
 
   function findCard(phone) {
     return Array.from(el.list.querySelectorAll(".cust")).find(li => li.dataset.phone === phone) || null;
@@ -85,9 +89,9 @@
     try {
       const data = JSON.parse(raw);
       if (!looksValid(data)) throw new Error("bad shape");
-      khata = createKhata(data);
+      khata = createKhata(data, OPTIONS);
     } catch (e) {                                                          // E9
-      khata = createKhata();
+      khata = createKhata(undefined, OPTIONS);
       saveOn = false;
       showNotice("broken", BROKEN_TEXT);
     }
@@ -186,7 +190,7 @@
     if (balance === 0) line.append(make("span", "tag clear", "Clear"));
     else if (balance >= c.limit) line.append(make("span", "tag full", "Limit reached"));
 
-    li.append(make("div", "name", c.name), make("div", "phone", c.phone), bal, meter, line);
+    li.append(make("div", "name", c.name), make("div", "phone", showPhone(c.phone)), bal, meter, line);
     li.append(open && open.phone === c.phone ? renderPanel(c, balance) : renderActions(c));
     return li;
   }
