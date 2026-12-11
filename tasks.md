@@ -92,6 +92,28 @@ Page checks:
 
 Done when: old and new tests are green, and spec, plan, tasks, AGENTS.md and code all agree about R9.
 
+## Part F: Version 5, client change R10 (name letters only, Pakistani mobile phone)
+The client saw that "553fg" was accepted as a name and "fdcfcr" and "030012345678" (12 digits) as phones. Decided with the client: name = English letters and spaces; phone = 11 digits starting with 03 (a dash or spaces may be typed and are removed); R10 is switched on with strict mode because the given tests T1 to T8 use the short phone "0300-1" and may not be changed.
+
+Logic tests (bottom of tests.js, all use `createKhata(undefined, { strict: true })`, written first, they must FAIL before the code exists):
+- [x] T41 R10, E24 Names "553fg", "Ali1", "Ali!", "M. Ali" and "<b>Ali</b>" are refused, the message says letters and spaces only, and no customer is added
+- [x] T42 R10, E25 "Ahmed Raza" is accepted, and "  Sara   Khan  " is accepted and saved as "Sara Khan"
+- [x] T43 R10, E26 Phones "fdcfcr", "+923001234567", "0300-12345a7", "0300123456" (10 digits), "030012345678" (12 digits) and "13001234567" are refused, and no customer is added
+- [x] T44 R10, E27, R1 Exact length: "0300-1234567" (11 digits with a dash) is accepted and saved as "03001234567"; adding "03001234567" or "0300 1234567" again is refused as the same phone
+- [x] T45 R10, E28 Udhaar, payment, change limit, balance and delete all find the customer with "0300-1234567" and with "03001234567"
+- [x] T46 R10, E29 An old saved customer that breaks R10 (name "553fg", phone "fdcfcr") still works in strict mode: udhaar, payment, delete at balance 0. And without strict mode the old checks stay ("0300-1" is accepted), which is what keeps T1 to T8 working
+
+Code:
+- [x] T47 R10 In logic.js add `toValidName`, `toPakPhone` and the `{ strict: true }` option of `createKhata`. Run all tests: T1 to T46 must pass
+- [x] B11 R10, E27, E29 Page: ui.js always uses strict mode; the Add customer card gets the short hint; phones are shown as 0300-1234567. Check: "553fg" and "fdcfcr" are refused with a red message in the form; a correct customer is added; old saved customers still show and work
+
+Page checks:
+- [x] T48 R10 In the browser: bad names and phones refused, 0300-1234567 accepted, the same number typed without the dash refused as a duplicate, refresh keeps everything
+- [x] T49 R10, E29, E11 Old saved data with a bad name or phone (and a name like <b>Ali</b>) still loads, shows as plain text and can be used and deleted
+- [x] T50 Run tests.html one last time: T1 to T46 all pass
+
+Done when: old and new tests are green, and spec, plan, tasks, AGENTS.md and code all agree about R10.
+
 ## Open questions for you (I will not guess, per AGENTS.md)
 1. Success messages: decided, keep them (they are part of the page since B6).
 2. A "Total udhaar to collect" number at the top of the list would help the shopkeeper, but it is not in the spec. Add it (I would update spec.md first), or leave it out?

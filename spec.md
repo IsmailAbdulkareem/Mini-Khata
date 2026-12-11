@@ -23,6 +23,7 @@
 - R7 The data is still there after refreshing the page.
 - R8 A customer can be deleted, but only when their balance is exactly 0. A customer who still owes money cannot be deleted, so no udhaar is lost by mistake. Deleting removes the customer and all their entries, and the phone number can be used again. The page asks "Are you sure?" before deleting. Each customer on the page shows the name, the phone and the balance on separate lines, not all squeezed into one line.
 - R9 A customer's udhaar limit can be changed, up or down. The new limit must be whole rupees, above 0 (same as R1), and it cannot be lower than what the customer owes right now. Exactly equal to the balance is allowed. Only the limit changes; the balance and the entries stay the same. Udhaar, payment, change limit and delete are done from buttons on each customer, so the shopkeeper does not have to pick the customer from a list.
+- R10 A new customer's name may only have English letters (A to Z, small or capital) and spaces between words. No numbers and no symbols. The phone must be a Pakistani mobile number: exactly 11 digits starting with 03. The shopkeeper may type it with a dash or spaces (0300-1234567); these are removed before checking and saving, so 0300-1234567 and 03001234567 are the same customer. Anything else is refused with a clear message and no customer is added (R6).
 
 
 ## Edge cases
@@ -66,6 +67,14 @@ Changing the limit (R9)
 - E22 Change the limit for a phone with no customer: refused, message says the customer was not found (same as E4).
 - E23 A higher limit lets the customer take more udhaar right away. The new limit is saved and is still there after a refresh (R7).
 
+Name and phone format (R10)
+- E24 A name with a number or a symbol ("553fg", "Ali1", "Ali!", "M. Ali", "<b>Ali</b>"): refused, message says only letters and spaces are allowed. No customer is added.
+- E25 A name with extra spaces ("  Sara   Khan  "): accepted and saved as "Sara Khan".
+- E26 A phone with letters or symbols ("fdcfcr", "+923001234567", "0300-12345a7"), with 10 or 12 digits ("0300123456", "030012345678"), or not starting with 03 ("13001234567"): refused, message shows the right format. No customer is added.
+- E27 Exactly 11 digits starting with 03 is accepted. "0300-1234567", "0300 1234567" and "03001234567" are the same number, so adding it a second time in any form is refused (R1). It is saved as 03001234567 and shown on the page as 0300-1234567.
+- E28 Udhaar, payment, change limit and delete find the customer whether the phone is written with or without the dash.
+- E29 Customers saved before R10 that break it (like name "553fg" with phone "fdcfcr") are kept and still work (udhaar, payment, change limit, delete), so no udhaar is lost. When their balance is 0 they can be deleted and added again correctly.
+
 
 ## Not included
 (What are we NOT building?)
@@ -73,9 +82,11 @@ Changing the limit (R9)
 - Editing a customer's name or phone, and editing or deleting single entries. (Deleting a whole customer is allowed, see R8. Changing the limit is allowed, see R9.)
 - Transaction history on the page (only the balance is shown; dates are saved).
 - Double-click protection, backup or export, and handling of two tabs open at once.
+- Checking that a phone number really exists or belongs to the customer (only the format is checked, R10).
 
 ## Decisions
-- Phone is any non-empty text (after trimming). No format check.
+- Phone format (R10): the app only accepts Pakistani mobile numbers, 11 digits starting with 03.
+- The given tests T1 to T8 (which we may not change) use short test phones like "0300-1". So R10 is switched on with `createKhata(savedData, { strict: true })`. The page always uses strict mode; the given tests do not, and keep the old checks (R1 to R9 still apply in both).
 - The date is today's date, filled in by ui.js. logic.js does not check it.
 
 ## Change log
@@ -83,3 +94,4 @@ Changing the limit (R9)
 - Version 2: added edge cases E1 to E13, decisions, and more items under Not included
 - Version 3: client change. Added R8 (delete a customer only when the balance is 0, and a clearer customer layout with name, phone and balance on separate lines), edge cases E14 to E18, and changed "Not included" so deleting a whole customer is allowed
 - Version 4: client change. Added R9 (change a customer's limit, never below what they owe; udhaar, payment, change limit and delete buttons on each customer), edge cases E19 to E23, and "Not included" now allows changing the limit
+- Version 5: client change. Added R10 (name: English letters and spaces only; phone: Pakistani mobile, 11 digits starting with 03), edge cases E24 to E29, and the decision to switch R10 on with strict mode so the given tests still pass

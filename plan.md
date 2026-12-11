@@ -6,7 +6,7 @@ Two goals, both required:
 
 ## Files
 - index.html: the page, with all CSS inside one `<style>` tag (no extra CSS file, nothing to install). Loads logic.js, then ui.js, with normal script tags (not type="module").
-- logic.js: the rules only (R1 to R6, R8, R9). `createKhata(savedData)` returns the functions. It never touches the page or localStorage.
+- logic.js: the rules only (R1 to R6, R8 to R10). `createKhata(savedData, options)` returns the functions. It never touches the page or localStorage.
 - ui.js: draws the page, reads what is typed, calls logic.js, shows messages, and saves and loads localStorage (R7). It does no rule checks.
 - tests.js, tests.html, test-tool.js: given. T1 to T8 stay unchanged. Our own tests go at the bottom of tests.js only.
 
@@ -27,7 +27,7 @@ Saved as one JSON string in localStorage under the key `miniKhata`:
 ## Functions (logic.js)
 | Function | Rules | What it does |
 |---|---|---|
-| `addCustomer({ name, phone, limit })` | R1, R6, E1, E2 | Trims name and phone. Refuses if either is empty, the limit is not a whole number above 0, or the phone already exists |
+| `addCustomer({ name, phone, limit })` | R1, R6, R10, E1, E2, E24 to E27 | Trims name and phone. Refuses if either is empty, the limit is not a whole number above 0, or the phone already exists. In strict mode (R10) also: the name must be English letters and single spaces (extra spaces are squeezed, E25), and the phone must be 11 digits starting with 03 after removing dashes and spaces; it is saved as 11 digits. Order of checks: name empty, name format, phone empty, phone format, limit, same phone |
 | `addUdhaar(phone, amount, date)` | R2, R4, R6, E1, E3, E4, E7 | Trims the phone. Refuses if the customer is unknown, the amount is not a whole number above 0, or balance + amount is above the limit (exactly at the limit is OK) |
 | `addPayment(phone, amount, date)` | R2, R5, R6, E1, E3, E4, E6 | Trims the phone. Refuses if the customer is unknown, the amount is not a whole number above 0, or the amount is more than the balance (a balance of 0 gives a "nothing to pay" message) |
 | `getBalance(phone)` | R3 | Udhaar total minus payment total for that phone only |
@@ -40,6 +40,10 @@ Saved as one JSON string in localStorage under the key `miniKhata`:
 - Helper `toWholeRupees(value)`: turns a number or text like "1500" into the number 1500. Returns null for 0, negatives, decimals, "abc" or empty. Used by R1, R2 and R9 (E3, E21).
 - Helper `clean(text)`: removes spaces at the start and end (E1).
 - `createKhata(savedData)` copies the saved lists, so changing them outside does not change the khata.
+- `createKhata(savedData, { strict: true })` switches R10 on. The page always uses it. Without it (the given tests T1 to T8, and our T9 to T36) everything works as before, so short test phones like "0300-1" still work.
+- In strict mode every function finds a customer by the phone without dashes and spaces (E28), comparing it with the saved phone the same way, so old customers saved with a dash are still found (E29). New entries are saved with the customer's saved phone.
+- Helper `toValidName(text)` (R10, E24, E25): returns the name with single spaces, or null if it has anything other than English letters and spaces.
+- Helper `toPakPhone(text)` (R10, E26, E27): removes dashes and spaces, returns the 11 digits if they start with 03, otherwise null.
 
 ## Page design (index.html + ui.js)
 The client is a shopkeeper in Karachi, on a phone or a small laptop at the counter. The page must be fast to read and hard to get wrong. Version 4 (R9) design: **every action is on the customer's own card**, so the shopkeeper finds the customer and presses a button. No dropdown to search through.
@@ -47,13 +51,13 @@ The client is a shopkeeper in Karachi, on a phone or a small laptop at the count
 **Layout, top to bottom:**
 1. Header: "Mini Khata" and "Who owes me how much".
 2. Notice banner (amber) for storage warnings only (E9, E10). It stays until the problem is gone.
-3. Card "Add customer". Wide screen: name, phone, limit and the button in one row. Phone: one field under the other.
+3. Card "Add customer". Wide screen: name, phone, limit and the button in one row. Phone: one field under the other. A short hint under the fields: "Name: letters and spaces only. Phone: Pakistani mobile, 11 digits starting with 03." (R10)
 4. "Customers" heading with the number of customers, then a grid of customer cards. Wide screen: as many columns as fit (each card at least 340px wide, so about 3 on a laptop). Phone: one column. With no customers: "No customers yet" and a hint to use the form above (E5).
 - At 1366 x 650 (a common laptop) the first row of customer cards, with their balances and buttons, must be visible without scrolling.
 
 **Customer card (R8: name, phone and balance on separate lines):**
 1. Name (bold, larger), on its own line.
-2. Phone (smaller, grey), on its own line.
+2. Phone (smaller, grey), on its own line. An 11-digit mobile number is shown with a dash, "0300-1234567", so it is easy to read (R10). Old phones that do not fit are shown as they were saved (E29).
 3. "BALANCE" label and the amount as the biggest number on the card, "Rs 4,200".
 4. A thin bar showing how much of the limit is used (green, amber from 80%, red at the limit).
 5. "Limit Rs 5,000 · Rs 800 left", and a tag "Clear" (balance 0) or "Limit reached".
@@ -84,7 +88,7 @@ The client is a shopkeeper in Karachi, on a phone or a small laptop at the count
 - No libraries, no fonts to download, no images. System font only.
 
 ## UI flow (ui.js)
-1. On load: read localStorage and call `createKhata(saved)`, then draw the page.
+1. On load: read localStorage and call `createKhata(saved, { strict: true })`, then draw the page. An empty or broken start also uses strict mode (R10).
    - If the saved text cannot be read (E9), or it is not the expected shape: start with an empty khata, show the notice, and turn saving off so the old data is not overwritten.
    - If there is nothing saved yet: start empty with no warning.
 2. On every action: clear the old messages (E12), call the logic function. If `ok`: save `getData()`, close the panel or clear the form (E13), redraw, show the green message. If not: show `error` in red where the action was, save nothing (R6, E8).
@@ -95,6 +99,6 @@ The client is a shopkeeper in Karachi, on a phone or a small laptop at the count
 
 ## How we will test
 - Open tests.html. T1 to T8 must pass (they cover R1 to R5, and R6 through T6).
-- Our own tests T9 to T16 (R1 to R7 edge cases), T23 to T27 (R8) and T32 to T36 (R9) at the bottom of tests.js. New tests are written first and must fail before the code exists, then pass.
+- Our own tests T9 to T16 (R1 to R7 edge cases), T23 to T27 (R8), T32 to T36 (R9) and T41 to T46 (R10, strict mode) at the bottom of tests.js. New tests are written first and must fail before the code exists, then pass.
 - Page checks in the browser (tasks.md): every action from the card, refusals shown inside the card, Cancel and Escape change nothing, refresh keeps everything (R7), broken data and blocked saving warnings, `<b>Ali</b>` shown as plain text.
 - Look check: 1366 x 650 laptop (first row of cards visible), phone size about 375px wide (nothing overflows).

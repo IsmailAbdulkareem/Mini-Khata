@@ -16,6 +16,7 @@
 
 ## Function names in logic.js (the tests use these names)
 - `createKhata(savedData)` returns an object with the functions below. `savedData` is optional.
+- `createKhata(savedData, { strict: true })` switches on R10 (name: English letters and spaces; phone: 11 digits starting with 03, dashes and spaces removed). The page always uses it. The given tests T1 to T8 do not, so they keep working.
 - `addCustomer({ name, phone, limit })`
 - `addUdhaar(phone, amount, date)` (date looks like "2026-12-09")
 - `addPayment(phone, amount, date)`
